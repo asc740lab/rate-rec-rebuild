@@ -75,9 +75,14 @@ button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
 .io button{min-height:40px;padding:0 12px;font-size:14px}
 .io button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 select{font-size:14px;padding:0 10px;max-width:250px;min-height:40px}
-.amt{width:112px;min-height:44px;border:1px solid var(--rule);border-radius:10px;background:var(--bg);text-align:right;font:500 16px Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--acc);padding:0 10px}
-.amt:disabled{opacity:.35}
-.pct{width:56px;text-align:right;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+.ch{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ch[hidden]{display:none}
+.ch button{text-align:left;font:400 14px/1.35 Inter,sans-serif;font-variant-numeric:tabular-nums;padding:9px 12px;min-height:44px}
+.ch button b{font-weight:600;margin-right:2px}
+.ch button[aria-pressed=true]{border-color:var(--acc);background:var(--tint);color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.ch button:disabled{cursor:default}
+.ch button:disabled:not([aria-pressed=true]){opacity:.45}
+.ln button:disabled:hover{background:inherit}
 .ln.ok::before,.ln.hint::before{content:"✓";position:absolute;left:4px;top:12px;font-size:12px;font-weight:600;color:var(--acc)}
 .ln.hint::before{content:"H"}
 .ln.bad{box-shadow:inset 3px 0 0 var(--bad)}
@@ -113,14 +118,14 @@ td.sub{padding-left:28px;color:var(--mut)}
 tr.t td{font-weight:600;border-top:2px solid var(--ink);border-bottom:3px double var(--ink)}
 .flag{font-size:12px;color:var(--acc);font-weight:600;white-space:nowrap}
 .foot{max-width:1340px;margin:0 auto;padding-top:0;font-size:13px;color:var(--mut)}
-@media(max-width:700px){.ln{grid-template-columns:minmax(0,1fr)}.ctl{justify-content:flex-start}select{max-width:100%;flex:1 1 100%}.given{grid-template-columns:minmax(0,1fr)}.given div{border-right:0;border-bottom:1px solid var(--rule)}.stat{margin-left:0;width:100%}}
+@media(max-width:700px){.ch{grid-template-columns:minmax(0,1fr)}.ln{grid-template-columns:minmax(0,1fr)}.ctl{justify-content:flex-start}select{max-width:100%;flex:1 1 100%}.given{grid-template-columns:minmax(0,1fr)}.given div{border-right:0;border-bottom:1px solid var(--rule)}.stat{margin-left:0;width:100%}}
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 </style>
 </head>
 <body>
 <header class="band top">
   <h1>Rate Rec Rebuild</h1>
-  <p class="lede">You have the reported provision and the year's facts. Decide which facts belong in the effective tax rate reconciliation, compute each tax effect, and on Medium and Hard assign the ASU 2023-09 category. The rec has to tie to the dollar.</p>
+  <p class="lede">You have the reported provision and the year's facts. Decide which facts belong in the effective tax rate reconciliation, pick the right calculation for each tax effect, and on Medium and Hard assign the ASU 2023-09 category. The rec has to tie to the dollar.</p>
 </header>
 
 <main class="band play">
@@ -161,7 +166,7 @@ tr.t td{font-weight:600;border-top:2px solid var(--ink);border-bottom:3px double
       <ol class="how">
         <li><b>Start at statutory.</b> Pretax income × 21%.</li>
         <li><b>In or out?</b> Permanent items, credits, rate differentials and VA changes go in. Temporary differences stay out: the deferred tax offsets the current tax, so the ETR doesn't move.</li>
-        <li><b>Tax effect.</b> Enter the effect in dollars. Use (123) or −123 for items that lower expense.</li>
+        <li><b>Tax effect.</b> Pick the calculation that gives the right tax effect. No calculator needed. Amounts in parentheses lower expense.</li>
         <li><b>Category.</b> On Medium and Hard, assign the ASU 2023-09 category.</li>
       </ol>
     </div>
@@ -188,35 +193,70 @@ const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
 const n=v=>Math.abs(v).toLocaleString("en-US");
 const fmt=v=>v===0?"–":v<0?"("+n(v)+")":n(v);
 const pct=(v,p)=>(v/p*100).toFixed(1)+"%";
-const parse=s=>{s=String(s).trim().replace(/[$,\s]/g,"");if(!s)return null;let ng=false;
- if(/^\(.*\)$/.test(s)){ng=true;s=s.slice(1,-1)}if(/^[-−]/.test(s)){ng=!ng;s=s.slice(1)}
- if(!/^\d+$/.test(s))return NaN;const v=+s;return ng?-v:v};
+const R=Math.round;
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const PERM=["$","%"];
+// Answer choices: the correct [value, calculation] first, then distractors. Keeps 4 distinct values.
+const O=(c,ds)=>{const seen=new Set([c[0]]),out=[c];for(const d of ds){if(out.length>=4)break;if(!seen.has(d[0])){seen.add(d[0]);out.push(d)}}return shuffle(out)};
+const per=(base,rate)=>R(base*rate/100);
 
 const POOL={
  state:h=>{const S=ri(10,40)*100,X=S*79/100;return h
-  ?{t:`State income tax expense of $${n(S)}. State tax is deductible for federal purposes.`,e:X,c:[0],why:`State tax net of the federal benefit: ${n(S)} × (1 − 21%) = ${n(X)}.`}
-  :{t:`State income tax expense, net of federal benefit, of $${n(X)}.`,e:X,c:[0],why:`It's already net of the federal benefit, so it goes in at ${n(X)}.`}},
- foreign:()=>{const[k,r]=[["Irish",12.5],["UK",25],["German",30],["Hungarian",9]][ri(0,3)],F=ri(5,20)*1000,e=Math.round(F*(r-21)/100);
-  return{t:`${k} subsidiary earned $${n(F)} of pretax income, taxed locally at ${r}%.`,e,c:[1],F,why:`Foreign rate differential: (${r}% − 21%) × ${n(F)} = ${fmt(e)}.`}},
- ncti:()=>{const N=ri(10,60)*100,e=N*21/100;return{t:`NCTI inclusion of $${n(N)}, net of the §250 deduction. No foreign tax credits claimed.`,e,c:[3],why:`The net inclusion is taxed at 21%: ${n(N)} × 21% = ${n(e)}. This is a cross-border tax law.`}},
- fddei:()=>{const D=ri(5,30)*100,e=-D*21/100;return{t:`FDDEI deduction under §250 of $${n(D)}.`,e,c:[3],why:`A permanent deduction worth ${n(D)} × 21% = ${fmt(e)}. This is a cross-border tax law.`}},
- meals:()=>{const M=ri(5,30)*100,e=M*21/100;return{t:`Book expense includes $${n(M)} of the nondeductible portion of business meals.`,e,c:[6],why:`Permanent add-back: ${n(M)} × 21% = ${n(e)}.`}},
- fines:()=>{const F=ri(2,15)*100,e=F*21/100;return{t:`Government fines and penalties of $${n(F)}, nondeductible under §162(f).`,e,c:[6],why:`Permanent add-back: ${n(F)} × 21% = ${n(e)}.`}},
- muni:()=>{const I=ri(5,25)*100,e=-I*21/100;return{t:`Tax-exempt municipal bond interest income of $${n(I)}.`,e,c:[6],why:`Never taxed, so it lowers the rate: ${n(I)} × 21% = ${fmt(e)}.`}},
- rd:()=>{const C=ri(3,12)*100;return{t:`Federal R&D credit generated in the year of $${n(C)}.`,e:-C,c:[4],why:`A credit lowers tax dollar for dollar: ${fmt(-C)}.`}},
- va:()=>{const V=ri(2,10)*100;return{t:`Valuation allowance on a capital loss carryforward increased by $${n(V)} (tax-effected), charged to continuing operations.`,e:V,c:[5],why:`An increase in the VA through continuing operations adds ${n(V)} of expense.`}},
- utp:()=>{const U=ri(2,8)*100;return{t:`New unrecognized tax benefit of $${n(U)} for a current-year federal position.`,e:U,c:[7],why:`The UTB reserve adds ${n(U)} of current expense.`}},
- windfall:()=>{const W=ri(2,9)*100;return{t:`Excess tax benefits on stock option exercises of $${n(W)}, recognized in income tax expense under ASU 2016-09.`,e:-W,c:[6,8],why:`Windfalls run through the P&L as a discrete benefit: ${fmt(-W)}. Practice varies between nondeductible items and other adjustments, so either is accepted.`}},
- ratechg:()=>{const R=ri(2,8)*100;return{t:`A newly enacted state rate cut remeasured the net state DTA down by $${n(R)}, net of federal effect.`,e:R,c:[2],why:`The remeasurement of deferreds on enactment is ${n(R)} of expense in the period the law is enacted.`}}
+  ?{t:`State income tax expense of $${n(S)}. State tax is deductible for federal purposes.`,e:X,c:[0],
+    why:`State tax net of the federal benefit: ${n(S)} × (1 − 21%) = ${n(X)}.`,
+    opts:O([X,`${n(S)} × (1 − 21%)`],[[S,`${n(S)}, gross state tax`],[per(S,21),`${n(S)} × 21%`],[-X,`−${n(S)} × (1 − 21%)`]])}
+  :{t:`State income tax expense, net of federal benefit, of $${n(X)}.`,e:X,c:[0],
+    why:`It's already net of the federal benefit, so it goes in at ${n(X)}.`,
+    opts:O([X,`${n(X)}, already net`],[[per(X,79),`${n(X)} × (1 − 21%)`],[per(X,21),`${n(X)} × 21%`],[-X,`−${n(X)}`]])}},
+ foreign:()=>{const[k,r]=[["Irish",12.5],["UK",25],["German",30],["Hungarian",9]][ri(0,3)],F=ri(5,20)*1000,e=R(F*(r-21)/100);
+  return{t:`${k} subsidiary earned $${n(F)} of pretax income, taxed locally at ${r}%.`,e,c:[1],F,
+   why:`Foreign rate differential: (${r}% − 21%) × ${n(F)} = ${fmt(e)}.`,
+   opts:O([e,`(${r}% − 21%) × ${n(F)}`],[[-e,`(21% − ${r}%) × ${n(F)}`],[per(F,r),`${n(F)} × ${r}%`],[-per(F,21),`−${n(F)} × 21%`]])}},
+ ncti:()=>{const N=ri(10,60)*100,e=per(N,21);return{t:`NCTI inclusion of $${n(N)}, net of the §250 deduction. No foreign tax credits claimed.`,e,c:[3],
+  why:`The net inclusion is taxed at 21%: ${n(N)} × 21% = ${n(e)}. The §250 deduction is already netted, so don't apply 12.6% on top.`,
+  opts:O([e,`${n(N)} × 21%`],[[per(N,12.6),`${n(N)} × 12.6%`],[-e,`−${n(N)} × 21%`],[N,`${n(N)}, not tax-effected`]])}},
+ fddei:()=>{const D=ri(5,30)*100,e=-per(D,21);return{t:`FDDEI deduction under §250 of $${n(D)}.`,e,c:[3],
+  why:`A permanent deduction worth ${n(D)} × 21% = ${fmt(e)}. This is a cross-border tax law.`,
+  opts:O([e,`−${n(D)} × 21%`],[[-e,`${n(D)} × 21%`],[-D,`−${n(D)}, not tax-effected`],[-per(D,79),`−${n(D)} × (1 − 21%)`]])}},
+ meals:()=>{const M=ri(5,30)*100,e=per(M,21);return{t:`Book expense includes $${n(M)} of the nondeductible portion of business meals.`,e,c:[6],
+  why:`Permanent add-back: ${n(M)} × 21% = ${n(e)}.`,
+  opts:O([e,`${n(M)} × 21%`],[[-e,`−${n(M)} × 21%`],[M,`${n(M)}, not tax-effected`],[per(M,79),`${n(M)} × (1 − 21%)`]])}},
+ fines:()=>{const F=ri(2,15)*100,e=per(F,21);return{t:`Government fines and penalties of $${n(F)}, nondeductible under §162(f).`,e,c:[6],
+  why:`Permanent add-back: ${n(F)} × 21% = ${n(e)}.`,
+  opts:O([e,`${n(F)} × 21%`],[[-e,`−${n(F)} × 21%`],[F,`${n(F)}, not tax-effected`],[per(F,79),`${n(F)} × (1 − 21%)`]])}},
+ muni:()=>{const I=ri(5,25)*100,e=-per(I,21);return{t:`Tax-exempt municipal bond interest income of $${n(I)}.`,e,c:[6],
+  why:`Never taxed, so it lowers the rate: ${n(I)} × 21% = ${fmt(e)}.`,
+  opts:O([e,`−${n(I)} × 21%`],[[-e,`${n(I)} × 21%`],[-I,`−${n(I)}, not tax-effected`],[-per(I,79),`−${n(I)} × (1 − 21%)`]])}},
+ rd:h=>{
+  if(Math.random()<(h?.7:.5)){const G=ri(6,14)*100,U=ri(2,Math.floor(G/100)-2)*100,C=G-U;
+   return{t:`Federal R&D credit of $${n(G)} generated this year. $${n(U)} was used against current-year tax; the remaining $${n(C)} is carried forward with no valuation allowance.`,e:-G,c:[4],
+    why:`The rec picks up the full ${n(G)} generated. The ${n(C)} carried forward becomes a DTA, a deferred benefit, so it lowers expense just like the ${n(U)} used now.`,
+    opts:O([-G,`−${n(G)}, the full credit generated`],[[-U,`−${n(U)}, only the part used`],[-C,`−${n(C)}, only the carryforward`],[-per(G,21),`−${n(G)} × 21%`]])}}
+  const C=ri(3,12)*100;return{t:`Federal R&D credit generated and fully used this year of $${n(C)}.`,e:-C,c:[4],
+   why:`A credit lowers tax dollar for dollar: ${fmt(-C)}. Don't multiply it by 21%.`,
+   opts:O([-C,`−${n(C)}, dollar for dollar`],[[-per(C,21),`−${n(C)} × 21%`],[C,`${n(C)}`],[-per(C,79),`−${n(C)} × (1 − 21%)`]])}},
+ rdva:()=>{const Z=ri(2,8)*100;return{t:`Used $${n(Z)} of prior-year R&D credit carryforwards that had a full valuation allowance. The allowance was released as the credits were used.`,e:-Z,c:[5],
+  why:`Using the carryforward reverses its DTA, so that part nets to zero. What hits the rate is the ${n(Z)} valuation allowance release, a ${fmt(-Z)} benefit.`,
+  opts:O([-Z,`−${n(Z)}, the VA released`],[[0,`0, the carryforward use nets out`],[Z,`${n(Z)}`],[-per(Z,21),`−${n(Z)} × 21%`]])}},
+ va:()=>{const V=ri(2,10)*100;return{t:`Valuation allowance on a capital loss carryforward increased by $${n(V)} (tax-effected), charged to continuing operations.`,e:V,c:[5],
+  why:`An increase in the VA through continuing operations adds ${n(V)} of expense. It's already tax-effected.`,
+  opts:O([V,`${n(V)}, already tax-effected`],[[-V,`−${n(V)}`],[per(V,21),`${n(V)} × 21%`],[per(V,79),`${n(V)} × (1 − 21%)`]])}},
+ utp:()=>{const U=ri(2,8)*100;return{t:`New unrecognized tax benefit of $${n(U)} for a current-year federal position.`,e:U,c:[7],
+  why:`The UTB reserve adds ${n(U)} of current expense. It's already a tax amount.`,
+  opts:O([U,`${n(U)}, already a tax amount`],[[-U,`−${n(U)}`],[per(U,21),`${n(U)} × 21%`],[per(U,79),`${n(U)} × (1 − 21%)`]])}},
+ windfall:()=>{const W=ri(2,9)*100;return{t:`Excess tax benefits on stock option exercises of $${n(W)}, recognized in income tax expense under ASU 2016-09.`,e:-W,c:[6,8],
+  why:`Windfalls run through the P&L as a discrete benefit: ${fmt(-W)}. Practice varies between nondeductible items and other adjustments, so either is accepted.`,
+  opts:O([-W,`−${n(W)}, already tax-effected`],[[W,`${n(W)}`],[-per(W,21),`−${n(W)} × 21%`],[0,`0, it goes to equity`]])}},
+ ratechg:()=>{const Rv=ri(2,8)*100;return{t:`A newly enacted state rate cut remeasured the net state DTA down by $${n(Rv)}, net of federal effect.`,e:Rv,c:[2],
+  why:`A smaller DTA is ${n(Rv)} of deferred expense in the period the law is enacted.`,
+  opts:O([Rv,`${n(Rv)}, DTA written down`],[[-Rv,`−${n(Rv)}`],[per(Rv,21),`${n(Rv)} × 21%`],[0,`0, wait until the new rate takes effect`]])}}
 };
 const DIST=[
  ()=>({t:`Tax depreciation exceeded book depreciation by $${n(ri(10,60)*100)} (bonus depreciation).`,why:"Temporary difference. The DTL increase offsets the current tax saving, so the ETR doesn't move."}),
  ()=>({t:`Accrued but unpaid bonuses of $${n(ri(5,30)*100)} at year end, paid next March.`,why:"Temporary difference. It's deductible when paid, and the DTA offsets it, so it stays out of the rec."}),
  ()=>({t:`Bad debt reserve increased by $${n(ri(3,15)*100)}. Tax deducts specific write-offs only.`,why:"Temporary difference. The DTA build offsets the current tax, so there's no rate impact."}),
  ()=>({t:`Dividends of $${n(ri(5,40)*100)} declared to common shareholders.`,why:"Dividends paid aren't a tax item for the corporation. They never touch the provision."}),
- ()=>({t:`Prepaid insurance of $${n(ri(3,12)*100)} deducted for tax when paid, capitalized for book.`,why:"Temporary difference. It reverses through the DTL, so it stays out of the rec."})
+ ()=>({t:`Prepaid insurance of $${n(ri(3,12)*100)} deducted for tax when paid, capitalized for book.`,why:"Temporary difference. It reverses through the DTL, so it stays out of the rec."}),
+ ()=>({t:`Used $${n(ri(3,10)*100)} of R&D credit carryforwards from prior years. No valuation allowance had been recorded against them.`,why:"Using a prior-year credit lowers current tax but reverses the credit DTA by the same amount. Current benefit and deferred expense offset, so the ETR doesn't move."})
 ];
 const LVL={easy:{pool:["state","meals","muni","rd","foreign","fines"],k:5,d:1,cat:false,hard:false},
  medium:{pool:Object.keys(POOL),k:7,d:2,cat:true,hard:false},
@@ -228,63 +268,66 @@ function newPuzzle(){
  const L=LVL[S.diff];
  const keys=shuffle(L.pool.slice()).slice(0,L.k);
  const items=keys.map(k=>({...POOL[k](L.hard),in:true}));
- shuffle(DIST.slice()).slice(0,L.d).forEach(f=>items.push({...f(),e:0,c:[],in:false}));
+ shuffle(DIST.slice()).slice(0,L.d).forEach(f=>items.push({...f(),e:0,c:[],in:false,opts:[]}));
  shuffle(items);
  const F=items.reduce((s,i)=>s+(i.F||0),0);
- const pti=ri(40,90)*1000+F,stat=pti*21/100;
+ const us=ri(40,90)*1000,pti=us+F,stat=pti*21/100;
+ const stOpts=O([stat,`${n(pti)} × 21%`],[F?[per(us,21),`${n(us)} × 21%, U.S. income only`]:[per(pti,25),`${n(pti)} × 25%`],[per(pti,79),`${n(pti)} × (1 − 21%)`],[per(pti,35),`${n(pti)} × 35%`],[per(pti,25),`${n(pti)} × 25%`]]);
  const tax=stat+items.reduce((s,i)=>s+i.e,0);
- Object.assign(S,{L,items,pti,stat,tax,start:Date.now(),done:false,hints:0,errs:0,
-  st:{amt:"",ok:false},ans:items.map(()=>({io:null,cat:"",amt:"",fixed:false}))});
+ Object.assign(S,{L,items,pti,stat,stOpts,tax,start:Date.now(),done:false,hints:0,errs:0,
+  st:{pick:null,fixed:false},ans:items.map(()=>({io:null,cat:"",pick:null,fixed:false}))});
  render();update();tick();
  $("disc").classList.remove("on");
  $("msg").className="msg";
  $("msg").textContent=`${items.length} facts, ${L.d} of them don't belong. Start with the statutory line.`;
 }
+const chips=(opts,i)=>opts.map(([v,x],k)=>`<button data-i="${i}" data-k="${k}" aria-pressed="false"><b>${fmt(v)==="–"?"0":fmt(v)}</b> = ${x}</button>`).join("");
 function render(){
  $("gPti").textContent="$"+n(S.pti);$("gTax").textContent="$"+n(S.tax);$("gEtr").textContent=pct(S.tax,S.pti);
- const opts=`<option value="">Category…</option>`+CAT.map((c,i)=>`<option value="${i}">${c}</option>`).join("");
- const st=`<div class="ln stat0" id="L-1"><div class="tx">Tax at U.S. federal statutory rate<small>Pretax income × 21%</small></div>
-  <div class="ctl"><input class="amt" id="A-1" autocomplete="off" aria-label="Statutory tax amount"><span class="pct" id="P-1"></span></div><p class="why" id="W-1" hidden></p></div>`;
+ const optsC=`<option value="">Category…</option>`+CAT.map((c,i)=>`<option value="${i}">${c}</option>`).join("");
+ const st=`<div class="ln" id="L-1"><div class="tx">Tax at U.S. federal statutory rate<small>Which calculation is right?</small></div>
+  <div class="ch" id="H-1" role="group" aria-label="Statutory tax">${chips(S.stOpts,-1)}</div><p class="why" id="W-1" hidden></p></div>`;
  $("lines").innerHTML=st+S.items.map((it,i)=>`<div class="ln" id="L${i}"><div class="tx">${it.t}</div>
   <div class="ctl"><div class="seg io" role="group" aria-label="In or out of the rec"><button data-i="${i}" data-io="in" aria-pressed="false">In rec</button><button data-i="${i}" data-io="out" aria-pressed="false">Not in rec</button></div>
-  ${S.L.cat?`<select id="C${i}" data-i="${i}" aria-label="ASU 2023-09 category">${opts}</select>`:""}
-  <input class="amt" id="A${i}" data-i="${i}" autocomplete="off" aria-label="Tax effect"><span class="pct" id="P${i}"></span></div>
+  ${S.L.cat?`<select id="C${i}" data-i="${i}" aria-label="ASU 2023-09 category">${optsC}</select>`:""}</div>
+  <div class="ch" id="H${i}" role="group" aria-label="Tax effect" hidden>${chips(it.opts,i)}</div>
   <p class="why" id="W${i}" hidden></p></div>`).join("");
- $("hints").textContent=0;$("errs").textContent=0;
+ $("hints").textContent=S.hints;$("errs").textContent=S.errs;
  document.querySelectorAll(".bar .seg button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.d===S.diff));
 }
-const val=s=>{const v=parse(s);return v===null||Number.isNaN(v)?0:v};
+const pickVal=i=>{if(i<0)return S.st.pick==null?0:S.stOpts[S.st.pick][0];const a=S.ans[i];return a.io==="in"&&a.pick!=null?S.items[i].opts[a.pick][0]:0};
 function lineRight(i){
- if(i<0)return parse(S.st.amt)===S.stat;
+ if(i<0)return S.st.pick!=null&&S.stOpts[S.st.pick][0]===S.stat;
  const it=S.items[i],a=S.ans[i];
  if(a.io===null)return false;
  if(!it.in)return a.io==="out";
- if(a.io!=="in"||parse(a.amt)!==it.e)return false;
- return !S.L.cat||it.c.includes(+a.cat)&&a.cat!=="";
+ if(a.io!=="in"||a.pick==null||it.opts[a.pick][0]!==it.e)return false;
+ return !S.L.cat||a.cat!==""&&it.c.includes(+a.cat);
 }
 function update(){
- const stat=val(S.st.amt);$("P-1").textContent=S.st.amt.trim()?pct(stat,S.pti):"";
- let tot=stat;
- S.ans.forEach((a,i)=>{const v=a.io==="in"?val(a.amt):0;tot+=v;
-  $("P"+i).textContent=a.io==="in"&&a.amt.trim()?pct(v,S.pti):"";
-  $("A"+i).disabled=a.io==="out"||a.fixed;const c=$("C"+i);if(c)c.disabled=a.io==="out"||a.fixed;
-  document.querySelectorAll(`.io button[data-i="${i}"]`).forEach(b=>{b.setAttribute("aria-pressed",b.dataset.io===a.io);b.disabled=a.fixed})});
+ let tot=pickVal(-1);
+ document.querySelectorAll("#H-1 button").forEach(b=>{b.setAttribute("aria-pressed",+b.dataset.k===S.st.pick);b.disabled=S.st.fixed||S.done});
+ S.ans.forEach((a,i)=>{tot+=pickVal(i);
+  $("H"+i).hidden=a.io!=="in";
+  document.querySelectorAll(`#H${i} button`).forEach(b=>{b.setAttribute("aria-pressed",+b.dataset.k===a.pick);b.disabled=a.fixed||S.done});
+  const c=$("C"+i);if(c){c.disabled=a.io==="out"||a.fixed||S.done;c.value=a.cat}
+  document.querySelectorAll(`.io button[data-i="${i}"]`).forEach(b=>{b.setAttribute("aria-pressed",b.dataset.io===a.io);b.disabled=a.fixed||S.done})});
  $("tAmt").textContent=fmt(tot);$("tPct").textContent=pct(tot,S.pti);
  $("sRep").textContent=fmt(S.tax);$("sRec").textContent=fmt(tot);
- const gap=S.tax-tot;$("sGap").textContent=fmt(gap)==="–"?"0":fmt(gap);$("sGap").classList.toggle("zero",gap===0);
+ const gap=S.tax-tot;$("sGap").textContent=gap===0?"0":fmt(gap);$("sGap").classList.toggle("zero",gap===0);
  const done=[-1,...S.items.keys()].filter(lineRight).length,all=S.items.length+1;
  $("sBar").style.width=$("mBar").style.width=(done/all*100)+"%";
  $("mGap").textContent=$("sGap").textContent;$("mGap").classList.toggle("zero",gap===0);$("mEtr").textContent=pct(tot,S.pti);
- save();
  $("sProg").textContent=gap===0&&done<all?"The totals tie, but some lines are still off. Check the categories and In/Out calls.":"";
  if(done===all&&!S.done)win();
+ save();
 }
 function tick(){if(S.done)return;const s=Math.floor((Date.now()-S.start)/1000);$("time").textContent=Math.floor(s/60)+":"+String(s%60).padStart(2,"0")}
 setInterval(tick,1000);
 function win(){
  S.done=true;tick();
  document.querySelectorAll(".ln").forEach(l=>{if(!l.classList.contains("hint"))l.classList.add("ok");l.classList.remove("bad")});
- document.querySelectorAll("#lines input,#lines select,#lines button").forEach(x=>x.disabled=true);
+ document.querySelectorAll("#lines button,#lines select").forEach(x=>x.disabled=true);
  $("msg").className="msg win";
  $("msg").textContent=`Ties out at ${pct(S.tax,S.pti)}. Solved in ${$("time").textContent} with ${S.hints} hint${S.hints===1?"":"s"} and ${S.errs} error${S.errs===1?"":"s"}. Your disclosure is below.`;
  disclosure();
@@ -296,56 +339,51 @@ function disclosure(){
   const its=S.items.filter((it,i)=>it.in&&(S.L.cat?S.ans[i].cat!==""&&+S.ans[i].cat===ci:it.c[0]===ci));
   if(!its.length)return;const sum=its.reduce((s,i)=>s+i.e,0);
   rows.push(`<tr><td class="cat">${c}</td><td>${fmt(sum)}</td><td>${pct(sum,S.pti)}</td><td>${Math.abs(sum)>=th?'<span class="flag">≥5%</span>':""}</td></tr>`);
-  if(its.length>1)its.forEach(it=>rows.push(`<tr><td class="sub">${it.t.split(/[.,(]/)[0]}</td><td>${fmt(it.e)}</td><td>${pct(it.e,S.pti)}</td><td>${Math.abs(it.e)>=th?'<span class="flag">≥5%</span>':""}</td></tr>`));
+  if(its.length>1)its.forEach(it=>rows.push(`<tr><td class="sub">${it.t.split(/[.,(;]/)[0]}</td><td>${fmt(it.e)}</td><td>${pct(it.e,S.pti)}</td><td>${Math.abs(it.e)>=th?'<span class="flag">≥5%</span>':""}</td></tr>`));
  });
  rows.push(`<tr class="t"><td>Effective tax rate</td><td>${fmt(S.tax)}</td><td>${pct(S.tax,S.pti)}</td><td></td></tr>`);
  $("dTbl").innerHTML=`<thead><tr><th>Reconciling item</th><th>Amount</th><th>Percent</th><th>5% test</th></tr></thead><tbody>${rows.join("")}</tbody>`;
  $("disc").classList.add("on");
 }
+const clearMark=i=>{$("L"+i).classList.remove("bad");$("W"+i).hidden=true};
 const lines=$("lines");
-lines.addEventListener("click",e=>{const b=e.target.closest(".io button");if(!b||S.done)return;
- const i=+b.dataset.i;S.ans[i].io=b.dataset.io;if(b.dataset.io==="out"){S.ans[i].amt="";$("A"+i).value=""}
- $("L"+i).classList.remove("bad");$("W"+i).hidden=true;update();
- if(b.dataset.io==="in")$("A"+i).focus()});
-lines.addEventListener("input",e=>{const t=e.target,i=t.id==="A-1"?-1:+t.dataset.i;
- if(i<0)S.st.amt=t.value;else if(t.tagName==="SELECT")S.ans[i].cat=t.value;else S.ans[i].amt=t.value;
- $("L"+i).classList.remove("bad");$("W"+i).hidden=true;update()});
-lines.addEventListener("change",e=>{const t=e.target,i=+t.dataset.i;if(t.tagName==="SELECT"){S.ans[i].cat=t.value;update()}});
-lines.addEventListener("focusout",e=>{const t=e.target;if(!t.classList.contains("amt"))return;
- const v=parse(t.value);if(v!==null&&!Number.isNaN(v))t.value=v===0?"0":fmt(v)});
+lines.addEventListener("click",e=>{if(S.done)return;
+ const io=e.target.closest(".io button"),ch=e.target.closest(".ch button");
+ if(io){const i=+io.dataset.i;S.ans[i].io=io.dataset.io;if(io.dataset.io==="out")S.ans[i].pick=null;clearMark(i);update();return}
+ if(ch){const i=+ch.dataset.i,k=+ch.dataset.k;if(i<0)S.st.pick=k;else S.ans[i].pick=k;clearMark(i);update()}
+});
+lines.addEventListener("change",e=>{const t=e.target;if(t.tagName!=="SELECT")return;const i=+t.dataset.i;S.ans[i].cat=t.value;clearMark(i);update()});
 function explain(i){return i<0?`${n(S.pti)} × 21% = ${n(S.stat)}.`:S.items[i].in?S.items[i].why+(S.L.cat?` Category: ${CAT[S.items[i].c[0]]}.`:""):S.items[i].why}
-$("check").onclick=()=>{if(S.done)return;let bad=0,ok=0,open=0;
+$("check").onclick=()=>{if(S.done)return;let bad=0,open=0;
  [-1,...S.items.keys()].forEach(i=>{const L=$("L"+i);
-  const touched=i<0?S.st.amt.trim()!=="":S.ans[i].io!==null;
+  const touched=i<0?S.st.pick!=null:S.ans[i].io!==null;
   if(!touched){open++;return}
-  if(lineRight(i)){L.classList.add("ok");ok++}else{L.classList.add("bad");bad++;
-   const w=$("W"+i);w.hidden=false;w.textContent=i>=0&&!S.items[i].in?"Reconsider whether this belongs in the rec.":"The In/Out call, category or amount doesn't tie. Recheck the sign."}});
+  if(lineRight(i))L.classList.add("ok");else{L.classList.add("bad");bad++;
+   const w=$("W"+i);w.hidden=false;w.textContent=i>=0&&!S.items[i].in?"Reconsider whether this belongs in the rec.":i>=0&&S.ans[i].io==="out"?"This one does affect the rate. Reconsider In/Out.":"Something on this line doesn't tie: the calculation, the category or the In/Out call."}});
  S.errs+=bad;$("errs").textContent=S.errs;$("msg").className="msg";
  $("msg").textContent=bad?`${bad} line${bad>1?"s":""} off. ${open} untouched.`:`Everything you've worked so far is right. ${open} line${open===1?"":"s"} to go.`};
 $("hint").onclick=()=>{if(S.done)return;
  const i=[-1,...S.items.keys()].find(k=>!lineRight(k));if(i===undefined)return;
  const L=$("L"+i);L.classList.remove("bad","ok");L.classList.add("hint");
- if(i<0){S.st.amt=fmt(S.stat);$("A-1").value=S.st.amt;$("A-1").disabled=true}
- else{const it=S.items[i],a=S.ans[i];a.io=it.in?"in":"out";a.amt=it.in?fmt(it.e):"";a.cat=it.in?String(it.c[0]):"";a.fixed=true;
-  $("A"+i).value=a.amt;const c=$("C"+i);if(c)c.value=a.cat}
+ if(i<0)Object.assign(S.st,{pick:S.stOpts.findIndex(o=>o[0]===S.stat),fixed:true});
+ else{const it=S.items[i],a=S.ans[i];Object.assign(a,{io:it.in?"in":"out",pick:it.in?it.opts.findIndex(o=>o[0]===it.e):null,cat:it.in?String(it.c[0]):"",fixed:true})}
  const w=$("W"+i);w.hidden=false;w.textContent=explain(i);
  S.hints++;$("hints").textContent=S.hints;update()};
 $("new").onclick=newPuzzle;
 document.querySelectorAll(".bar .seg button").forEach(b=>b.onclick=()=>{S.diff=b.dataset.d;try{localStorage.setItem("rrr-diff",S.diff)}catch(e){}newPuzzle()});
-function save(){try{localStorage.setItem("rrr-game",JSON.stringify({diff:S.diff,items:S.items,pti:S.pti,stat:S.stat,tax:S.tax,
+const KEY="rrr-game2";
+function save(){if(!S.items)return;try{localStorage.setItem(KEY,JSON.stringify({diff:S.diff,items:S.items,pti:S.pti,stat:S.stat,stOpts:S.stOpts,tax:S.tax,
  ans:S.ans,st:S.st,hints:S.hints,errs:S.errs,elapsed:Date.now()-S.start,done:S.done}))}catch(e){}}
 function restore(){
- let g;try{g=JSON.parse(localStorage.getItem("rrr-game"))}catch(e){}
- if(!g||!g.items||!LVL[g.diff]||g.done)return false;
+ let g;try{g=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(!g||!g.items||!g.stOpts||!LVL[g.diff]||g.done)return false;
  Object.assign(S,g,{L:LVL[g.diff],start:Date.now()-g.elapsed,done:false});
  render();
- $("A-1").value=S.st.amt;
- S.ans.forEach((a,i)=>{$("A"+i).value=a.amt;const c=$("C"+i);if(c)c.value=a.cat;if(a.fixed)$("L"+i).classList.add("hint")});
- $("hints").textContent=S.hints;$("errs").textContent=S.errs;
+ S.ans.forEach((a,i)=>{if(a.fixed)$("L"+i).classList.add("hint")});if(S.st.fixed)$("L-1").classList.add("hint");
  $("disc").classList.remove("on");$("msg").className="msg";$("msg").textContent="Welcome back. Your puzzle is where you left it.";
  update();tick();return true;
 }
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&S.items)save()});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});
 if(!restore())newPuzzle();
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
