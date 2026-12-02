@@ -230,10 +230,10 @@ const POOL={
   why:`Never taxed, so it lowers the rate: ${n(I)} × 21% = ${fmt(e)}.`,
   opts:O([e,`−${n(I)} × 21%`],[[-e,`${n(I)} × 21%`,"Wrong direction. Book income that's never taxed lowers the rate."],[-I,`−${n(I)}, not tax-effected`,PRETAX],[-per(I,79),`−${n(I)} × (1 − 21%)`,NETTED]])}},
  rd:h=>{
-  if(Math.random()<(h?.7:.5)){const G=ri(6,14)*100,U=ri(2,Math.floor(G/100)-2)*100,C=G-U;
+  if(Math.random()<(h?.7:.5)){const G=ri(6,14)*100;let U=ri(2,Math.floor(G/100)-2)*100;if(U*2===G)U-=100;const C=G-U;
    return{t:`Federal R&D credit of $${n(G)} generated this year. $${n(U)} was used against current-year tax; the remaining $${n(C)} is carried forward with no valuation allowance.`,e:-G,c:[4],
     why:`The rec picks up the full ${n(G)} generated. The ${n(C)} carried forward becomes a DTA, a deferred benefit, so it lowers expense just like the ${n(U)} used now.`,
-    opts:O([-G,`−${n(G)}, the full credit generated`],[[-U,`−${n(U)}, only the part used`,"This misses the carryforward. With no valuation allowance it's booked as a DTA, a deferred benefit, so it lowers expense too."],[-C,`−${n(C)}, only the carryforward`,"This misses the part used this year, which lowers current tax expense."],[-per(G,21),`−${n(G)} × 21%`,"A credit reduces tax dollar for dollar. It's already a tax amount, so don't multiply by 21%."]])}}
+    opts:O([-G,`−${n(G)}, the full credit generated`],[[-U,`−${n(U)}, only the part used`,"This misses the carryforward. With no valuation allowance it's booked as a DTA, a deferred benefit, so it lowers expense too."],[-C,`−${n(C)}, only the carryforward`,"This misses the part used this year, which lowers current tax expense."],[-per(G,21),`−${n(G)} × 21%`,"A credit reduces tax dollar for dollar. It's already a tax amount, so don't multiply by 21%."],[G,`${n(G)}`,"Wrong direction. A credit lowers tax."]])}}
   const C=ri(3,12)*100;return{t:`Federal R&D credit generated and fully used this year of $${n(C)}.`,e:-C,c:[4],
    why:`A credit lowers tax dollar for dollar: ${fmt(-C)}. Don't multiply it by 21%.`,
    opts:O([-C,`−${n(C)}, dollar for dollar`],[[-per(C,21),`−${n(C)} × 21%`,"A credit reduces tax dollar for dollar. It's already a tax amount, so don't multiply by 21%."],[C,`${n(C)}`,"Wrong direction. A credit lowers tax."],[-per(C,79),`−${n(C)} × (1 − 21%)`,"A credit isn't netted for anything. It reduces tax dollar for dollar."]])}},
@@ -251,9 +251,44 @@ const POOL={
   opts:O([-W,`−${n(W)}, already tax-effected`],[[W,`${n(W)}`,"Wrong direction. An excess tax benefit lowers expense. A shortfall would raise it."],[-per(W,21),`−${n(W)} × 21%`,TWICE],[0,`0, it goes to equity`,"That was the rule before ASU 2016-09. Excess tax benefits now go through income tax expense."]])}},
  ratechg:()=>{const Rv=ri(2,8)*100;return{t:`A newly enacted state rate cut remeasured the net state DTA down by $${n(Rv)}, net of federal effect.`,e:Rv,c:[2],
   why:`A smaller DTA is ${n(Rv)} of deferred expense in the period the law is enacted.`,
-  opts:O([Rv,`${n(Rv)}, DTA written down`],[[-Rv,`−${n(Rv)}`,"Wrong direction. A rate cut shrinks the DTA, and writing down an asset adds expense."],[per(Rv,21),`${n(Rv)} × 21%`,TWICE],[0,`0, wait until the new rate takes effect`,"ASC 740 remeasures deferreds when the law is enacted, not when the new rate takes effect."]])}}
+  opts:O([Rv,`${n(Rv)}, DTA written down`],[[-Rv,`−${n(Rv)}`,"Wrong direction. A rate cut shrinks the DTA, and writing down an asset adds expense."],[per(Rv,21),`${n(Rv)} × 21%`,TWICE],[0,`0, wait until the new rate takes effect`,"ASC 740 remeasures deferreds when the law is enacted, not when the new rate takes effect."]])}},
+ rtpcredit:()=>{const X=ri(2,8)*100;return{t:`Return-to-provision: the prior-year return claimed $${n(X)} more R&D credit than last year's provision estimated.`,e:-X,c:[4,8],
+  why:`A change in estimate on a prior-year return is current tax in this year's provision. The extra credit is a ${fmt(-X)} benefit. Companies show RTPs under tax credits or other adjustments, so either is accepted.`,
+  opts:O([-X,`−${n(X)}, extra credit claimed`],[[0,`0, it belongs to last year`,"Prior-year estimates aren't restated. The true-up is recorded in the period the return is filed."],[X,`${n(X)}`,"Wrong direction. More credit on the return means less tax."],[-per(X,21),`−${n(X)} × 21%`,"A credit is already a tax amount. Don't multiply by 21%."]])}},
+ rtpperm:()=>{const X=ri(3,15)*100,e=per(X,21);return{t:`Return-to-provision: nondeductible meals on the prior-year return came in $${n(X)} higher than last year's provision estimated.`,e,c:[6,8],
+  why:`A permanent item has no deferred offset, so the true-up hits the rate: ${n(X)} × 21% = ${n(e)}. Companies show RTPs by nature or under other adjustments, so either is accepted.`,
+  opts:O([e,`${n(X)} × 21%`],[[0,`0, return-to-provision nets out`,"Only temporary-difference true-ups net out against deferreds. A permanent item has nothing on the other side."],[X,`${n(X)}, not tax-effected`,PRETAX],[-e,`−${n(X)} × 21%`,"Wrong direction. More nondeductible expense means more tax."]])}},
+ dtatrueup:()=>{const X=ri(2,9)*100;return{t:`Deferred tax review: the DTA for accrued vacation was overstated by $${n(X)} (tax-effected). It was written down with no current tax on the other side.`,e:X,c:[8],
+  why:`A deferred-only true-up has no current tax offset, so writing down the DTA adds ${n(X)} of expense. That's why balance sheet true-ups show up in the rate rec.`,
+  opts:O([X,`${n(X)}, DTA written down`],[[0,`0, it's a temporary difference`,"The vacation accrual is a temporary difference, but this adjustment isn't a reversal. There's no current tax on the other side, so it hits the rate."],[-X,`−${n(X)}`,"Wrong direction. Writing down an asset adds expense."],[per(X,21),`${n(X)} × 21%`,TWICE]])}},
+ ociremeasure:()=>{const Rv=ri(2,6)*100;return{t:`An enacted state rate cut remeasured the DTA on unrealized AFS losses, originally set up through OCI, down by $${n(Rv)}.`,e:Rv,c:[2],
+  why:`No backwards tracing: the remeasurement goes to continuing operations even though the DTA was first recorded in OCI. It adds ${n(Rv)} of expense and leaves a stranded effect in AOCI.`,
+  opts:O([Rv,`${n(Rv)}, to continuing ops`],[[0,`0, it goes back to OCI`,"ASC 740 doesn't allow backwards tracing for a rate change. The remeasurement goes through continuing operations even though the DTA was first set up in OCI."],[-Rv,`−${n(Rv)}`,"Wrong direction. A smaller DTA adds expense."],[per(Rv,21),`${n(Rv)} × 21%`,TWICE]])}},
+ mpafter:()=>{const X=ri(3,10)*100;return{t:`After the measurement period closed, new facts led to releasing $${n(X)} of valuation allowance on NOLs acquired in last year's business combination.`,e:-X,c:[5],
+  why:`Goodwill only absorbs measurement-period changes based on facts that existed at the acquisition date. This release is outside that window and based on new facts, so it's a ${fmt(-X)} benefit in income tax expense.`,
+  opts:O([-X,`−${n(X)}, to tax expense`],[[0,`0, adjust goodwill`,"Goodwill only takes measurement-period adjustments for facts that existed at the acquisition date. After the window, or for new facts, the release goes through income tax expense."],[X,`${n(X)}`,"Wrong direction. Releasing a valuation allowance lowers expense."],[-per(X,21),`−${n(X)} × 21%`,TWICE]])}},
+ acqva:()=>{const X=ri(3,10)*100;return{t:`In a business combination this year, the acquired DTLs gave the acquirer a new source of taxable income. It released $${n(X)} of valuation allowance on its own pre-existing DTAs.`,e:-X,c:[5],
+  why:`ASC 805-740-30-3: a change in the acquirer's own valuation allowance from the deal is recorded in income tax expense, not in the acquisition accounting. It's a ${fmt(-X)} benefit.`,
+  opts:O([-X,`−${n(X)}, to tax expense`],[[0,`0, it reduces goodwill`,"The acquirer's own valuation allowance isn't part of the acquisition accounting. ASC 805-740-30-3 sends the release to income tax expense."],[X,`${n(X)}`,"Wrong direction. Releasing a valuation allowance lowers expense."],[-per(X,21),`−${n(X)} × 21%`,TWICE]])}},
+ goodwill:()=>{const X=ri(10,50)*100,e=per(X,21);return{t:`Goodwill impairment of $${n(X)}. The goodwill came from a stock acquisition and has no tax basis.`,e,c:[6],
+  why:`With no tax basis there's no deduction and no deferred tax, so the impairment is permanent: ${n(X)} × 21% = ${n(e)}.`,
+  opts:O([e,`${n(X)} × 21%`],[[0,`0, it's a temporary difference`,"Goodwill with no tax basis never gets a deduction, so there's no temporary difference. The impairment is permanent."],[-e,`−${n(X)} × 21%`,"Wrong direction. A book expense with no deduction raises the rate."],[X,`${n(X)}, not tax-effected`,PRETAX]])}},
+ m162:()=>{const X=ri(5,25)*100,e=per(X,21);return{t:`Compensation paid to covered executives exceeded the §162(m) $1 million limit by $${n(X)}.`,e,c:[6],
+  why:`Pay over the §162(m) limit is never deductible, so it's permanent: ${n(X)} × 21% = ${n(e)}.`,
+  opts:O([e,`${n(X)} × 21%`],[[-e,`−${n(X)} × 21%`,"Wrong direction. An expense you can't deduct raises the rate."],[X,`${n(X)}, not tax-effected`,PRETAX],[per(X,79),`${n(X)} × (1 − 21%)`,NETTED]])}},
+ coli:()=>{const X=ri(3,15)*100,e=-per(X,21);return{t:`Increase in cash surrender value of company-owned life insurance of $${n(X)}, expected to be held until death.`,e,c:[6],
+  why:`COLI gains held to death are never taxed, so they lower the rate: ${n(X)} × 21% = ${fmt(e)}.`,
+  opts:O([e,`−${n(X)} × 21%`],[[-e,`${n(X)} × 21%`,"Wrong direction. Book income that's never taxed lowers the rate."],[0,`0, it's a temporary difference`,"Held until death, the gain is never taxed. That makes it permanent, not temporary."],[-X,`−${n(X)}, not tax-effected`,PRETAX]])}},
+ qdmtt:()=>{const X=ri(2,8)*100;return{t:`Pillar Two: an Irish subsidiary paid a QDMTT top-up tax of $${n(X)}.`,e:X,c:[1,3],
+  why:`The QDMTT is a current tax on the Irish entity, so it adds ${n(X)} of expense. It's usually shown in foreign tax effects for Ireland; some companies show global minimum taxes under cross-border tax laws, so either is accepted.`,
+  opts:O([X,`${n(X)}, already a tax amount`],[[0,`0, foreign rate differential covers it`,"The foreign rate differential uses the Irish statutory rate. The top-up tax is extra and needs its own line."],[per(X,21),`${n(X)} × 21%`,TWICE],[-X,`−${n(X)}`,"Wrong direction. A top-up tax adds expense."]])}}
+
 };
 const DIST=[
+ ()=>({t:`Return-to-provision: the prior-year return reported $${n(ri(5,30)*100)} more tax depreciation than last year's provision estimated. Deferreds were trued up to match.`,why:"Return-to-provision on a temporary difference. Lower current tax is offset by a bigger DTL, so the ETR doesn't move."}),
+ ()=>({t:`Unrealized loss of $${n(ri(5,30)*100)} on AFS debt securities, recorded in OCI along with its deferred tax.`,why:"The rec covers income tax expense on continuing operations. Tax recorded in OCI is outside it under intraperiod allocation."}),
+ ()=>({t:`Within the measurement period, the DTL on acquired intangibles was increased by $${n(ri(3,12)*100)} for facts that existed at the acquisition date.`,why:"A measurement-period adjustment for facts that existed at the acquisition date goes to goodwill, not income tax expense."}),
+ ()=>({t:`Deferred tax of $${n(ri(10,40)*100)} recorded on the step-up of acquired intangibles at the acquisition date.`,why:"Deferred taxes recognized in acquisition accounting adjust goodwill. They never touch income tax expense."}),
  ()=>({t:`Tax depreciation exceeded book depreciation by $${n(ri(10,60)*100)} (bonus depreciation).`,why:"Temporary difference. The DTL increase offsets the current tax saving, so the ETR doesn't move."}),
  ()=>({t:`Accrued but unpaid bonuses of $${n(ri(5,30)*100)} at year end, paid next March.`,why:"Temporary difference. It's deductible when paid, and the DTA offsets it, so it stays out of the rec."}),
  ()=>({t:`Bad debt reserve increased by $${n(ri(3,15)*100)}. Tax deducts specific write-offs only.`,why:"Temporary difference. The DTA build offsets the current tax, so there's no rate impact."}),
@@ -261,7 +296,7 @@ const DIST=[
  ()=>({t:`Prepaid insurance of $${n(ri(3,12)*100)} deducted for tax when paid, capitalized for book.`,why:"Temporary difference. It reverses through the DTL, so it stays out of the rec."}),
  ()=>({t:`Used $${n(ri(3,10)*100)} of R&D credit carryforwards from prior years. No valuation allowance had been recorded against them.`,why:"Using a prior-year credit lowers current tax but reverses the credit DTA by the same amount. Current benefit and deferred expense offset, so the ETR doesn't move."})
 ];
-const LVL={easy:{pool:["state","meals","muni","rd","foreign","fines"],k:5,d:1,cat:false,hard:false},
+const LVL={easy:{pool:["state","meals","muni","rd","foreign","fines","goodwill","m162"],k:5,d:1,cat:false,hard:false},
  medium:{pool:Object.keys(POOL),k:7,d:2,cat:true,hard:false},
  hard:{pool:Object.keys(POOL),k:9,d:3,cat:true,hard:true}};
 let S={diff:"medium"};
