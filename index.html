@@ -211,8 +211,8 @@ const POOL={
     why:`It's already net of the federal benefit, so it goes in at ${n(X)}.`,
     opts:O([X,`${n(X)}, already net`],[[per(X,79),`${n(X)} × (1 − 21%)`,"The amount is already net of the federal benefit. Netting it again double-counts the benefit."],[per(X,21),`${n(X)} × 21%`,TWICE],[-X,`−${n(X)}`,"Wrong direction. State tax adds to expense, so it raises the rate."]])}},
  foreign:()=>{const[k,r]=[["Irish",12.5],["UK",25],["German",30],["Hungarian",9]][ri(0,3)],F=ri(5,20)*1000,e=R(F*(r-21)/100);
-  return{t:`${k} subsidiary earned $${n(F)} of pretax income, taxed locally at ${r}%.`,e,c:[1],F,
-   why:`Foreign rate differential: (${r}% − 21%) × ${n(F)} = ${fmt(e)}.`,
+  return{t:`${k} subsidiary (a CFC, a separate corporation) earned $${n(F)} of pretax income, taxed locally at ${r}%.`,e,c:[1],F,
+   why:`Foreign rate differential: (${r}% − 21%) × ${n(F)} = ${fmt(e)}. A CFC is a separate corporation, so the U.S. doesn't tax its income right away; the foreign rate shows through, apart from U.S. rules like NCTI. A branch would be taxed at 21% either way.`,
    opts:O([e,`(${r}% − 21%) × ${n(F)}`],[[-e,`(21% − ${r}%) × ${n(F)}`,`Sign flipped. The statutory line already taxed this income at 21%, so the adjustment is the foreign rate minus 21%. A rate ${r>21?"above":"below"} 21% ${r>21?"raises":"lowers"} expense.`],[per(F,r),`${n(F)} × ${r}%`,"That's the whole foreign tax. The statutory line already counted 21% of this income, so only the difference goes here."],[-per(F,21),`−${n(F)} × 21%`,"This backs out the U.S. 21% but ignores the foreign tax actually paid. Use the rate difference."]])}},
  ncti:()=>{const N=ri(10,60)*100,e=per(N,21);return{t:`NCTI inclusion of $${n(N)}, net of the §250 deduction. No foreign tax credits claimed.`,e,c:[3],
   why:`The net inclusion is taxed at 21%: ${n(N)} × 21% = ${n(e)}. The §250 deduction is already netted, so don't apply 12.6% on top.`,
@@ -279,12 +279,23 @@ const POOL={
  coli:()=>{const X=ri(3,15)*100,e=-per(X,21);return{t:`Increase in cash surrender value of company-owned life insurance of $${n(X)}, expected to be held until death.`,e,c:[6],
   why:`COLI gains held to death are never taxed, so they lower the rate: ${n(X)} × 21% = ${fmt(e)}.`,
   opts:O([e,`−${n(X)} × 21%`],[[-e,`${n(X)} × 21%`,"Wrong direction. Book income that's never taxed lowers the rate."],[0,`0, it's a temporary difference`,"Held until death, the gain is never taxed. That makes it permanent, not temporary."],[-X,`−${n(X)}, not tax-effected`,PRETAX]])}},
- qdmtt:()=>{const X=ri(2,8)*100;return{t:`Pillar Two: an Irish subsidiary paid a QDMTT top-up tax of $${n(X)}.`,e:X,c:[1,3],
-  why:`The QDMTT is a current tax on the Irish entity, so it adds ${n(X)} of expense. It's usually shown in foreign tax effects for Ireland; some companies show global minimum taxes under cross-border tax laws, so either is accepted.`,
-  opts:O([X,`${n(X)}, already a tax amount`],[[0,`0, foreign rate differential covers it`,"The foreign rate differential uses the Irish statutory rate. The top-up tax is extra and needs its own line."],[per(X,21),`${n(X)} × 21%`,TWICE],[-X,`−${n(X)}`,"Wrong direction. A top-up tax adds expense."]])}}
+ qdmtt:()=>{const X=ri(2,8)*100;return{t:`Pillar Two: an Irish subsidiary paid a QDMTT top-up tax of $${n(X)}.`,e:X,c:[1],
+  why:`The QDMTT is a current tax imposed by Ireland, so it adds ${n(X)} of expense. It goes in foreign tax effects, on the Ireland line.`,catWhy:"Ireland imposes the QDMTT, so for a U.S. company it's a foreign tax and goes in foreign tax effects, on the Ireland line. Cross-border tax laws only covers taxes the U.S. imposes on foreign income, like NCTI.",
+  opts:O([X,`${n(X)}, already a tax amount`],[[0,`0, foreign rate differential covers it`,"The foreign rate differential uses the Irish statutory rate. The top-up tax is extra and needs its own line."],[per(X,21),`${n(X)} × 21%`,TWICE],[-X,`−${n(X)}`,"Wrong direction. A top-up tax adds expense."]])}},
+ branch:()=>{const F=ri(5,20)*1000,T=F*125/1000;return[
+  {t:`ASC 740 Inc. operates in Ireland through a branch, which is part of the U.S. company, not a separate corporation. The branch earned $${n(F)}, and Ireland taxed it at 12.5%: Irish tax of $${n(T)}.`,e:T,c:[1],F,
+   why:`A branch is part of the U.S. company, so the statutory line already taxes its income at 21%. The Irish tax of ${n(T)} is a foreign tax on top of that, in foreign tax effects for Ireland. The foreign tax credit takes it back off on its own line, so the branch ends up taxed at 21%. Unlike a CFC, there's no low-rate benefit.`,
+   opts:O([T,`${n(T)}, Irish tax paid`],[[R(F*(12.5-21)/100),`(12.5% − 21%) × ${n(F)}`,"That's the CFC answer. A branch is part of the U.S. company, so the U.S. taxes its income at 21% right away. The Irish tax is an extra foreign tax, and the foreign tax credit offsets it on a separate line."],[0,`0, the U.S. already taxes it`,"The U.S. tax is already on the statutory line. The Irish tax is a separate foreign tax that adds expense, and the credit that offsets it goes on its own line."],[-T,`−${n(T)}`,"Wrong direction. Paying Irish tax adds expense."]])},
+  {t:`Foreign tax credit for the $${n(T)} of Irish tax paid by the Irish branch, fully usable against the U.S. tax on the branch income.`,e:-T,c:[4,3],
+   why:`The credit reduces U.S. tax dollar for dollar: ${fmt(-T)}. ASU 2023-09 shows items gross, so the Irish tax and the credit are separate lines. Most companies put the branch credit under tax credits; some use cross-border tax laws, so either is accepted.`,
+   opts:O([-T,`−${n(T)}, credit for the Irish tax`],[[0,`0, it nets against the Irish tax`,"It does offset the Irish tax, but ASU 2023-09 shows reconciling items gross. The Irish tax goes in foreign tax effects and the credit gets its own line."],[-per(T,21),`−${n(T)} × 21%`,"A credit is already a tax amount. Don't multiply by 21%."],[T,`${n(T)}`,"Wrong direction. A credit lowers tax."]])}]},
+ cfcwht:()=>{const D=ri(10,40)*100,W=D/10;return{t:`The Mexican subsidiary (a CFC) paid the U.S. parent a $${n(D)} dividend that qualifies for the 100% §245A deduction. Mexico withheld $${n(W)} of tax.`,e:W,c:[1],
+  why:`The withholding is a tax imposed by Mexico, so it's ${n(W)} of expense in foreign tax effects for Mexico. §245A(d) denies a foreign tax credit for it, so nothing offsets it.`,
+  opts:O([W,`${n(W)}, Mexican withholding`],[[0,`0, it's creditable`,"No credit is allowed. §245A(d) denies foreign tax credits, including withholding, on dividends that get the 100% DRD. The withholding is a pure cost."],[per(D,21),`${n(D)} × 21%`,"The dividend itself isn't taxed in the U.S. It qualifies for the 100% DRD under §245A. The cost here is the Mexican withholding."],[-W,`−${n(W)}`,"Wrong direction. Withholding tax adds expense."]])}}
 
 };
 const DIST=[
+ ()=>({t:`ASC 740 Inc. asserts that its Irish CFC's earnings are indefinitely reinvested, so it records no deferred tax on the outside basis difference.`,why:"Not a rate item. No tax is recorded, so there's nothing to reconcile. The CFC's low rate already shows through the foreign rate differential."}),
  ()=>({t:`Return-to-provision: the prior-year return reported $${n(ri(5,30)*100)} more tax depreciation than last year's provision estimated. Deferreds were trued up to match.`,why:"Return-to-provision on a temporary difference. Lower current tax is offset by a bigger DTL, so the ETR doesn't move."}),
  ()=>({t:`Unrealized loss of $${n(ri(5,30)*100)} on AFS debt securities, recorded in OCI along with its deferred tax.`,why:"The rec covers income tax expense on continuing operations. Tax recorded in OCI is outside it under intraperiod allocation."}),
  ()=>({t:`Within the measurement period, the DTL on acquired intangibles was increased by $${n(ri(3,12)*100)} for facts that existed at the acquisition date.`,why:"A measurement-period adjustment for facts that existed at the acquisition date goes to goodwill, not income tax expense."}),
@@ -305,7 +316,7 @@ try{const d=localStorage.getItem("rrr-diff");if(LVL[d])S.diff=d}catch(e){}
 function newPuzzle(){
  const L=LVL[S.diff];
  const keys=shuffle(L.pool.slice()).slice(0,L.k);
- const items=keys.map(k=>({...POOL[k](L.hard),in:true}));
+ const items=keys.flatMap(k=>{const r=POOL[k](L.hard);return(Array.isArray(r)?r:[r]).map(x=>({...x,in:true}))});
  shuffle(DIST.slice()).slice(0,L.d).forEach(f=>items.push({...f(),e:0,c:[],in:false,opts:[]}));
  shuffle(items);
  const F=items.reduce((s,i)=>s+(i.F||0),0);
@@ -398,7 +409,7 @@ function wrongWhy(i){
  if(a.io==="out")return "This one does move the ETR. Permanent items, credits, rate differentials, cross-border items, VA and UTB changes all belong in the rec.";
  const m=[];
  if(a.pick==null)m.push("Pick a calculation.");else if(it.opts[a.pick][0]!==it.e)m.push(it.opts[a.pick][2]||"Not this calculation.");
- if(S.L.cat&&!(a.cat!==""&&it.c.includes(+a.cat)))m.push(a.cat===""?"Choose a category.":m.length?"The category isn't right either.":"The calculation is right, but the category isn't.");
+ if(S.L.cat&&!(a.cat!==""&&it.c.includes(+a.cat)))m.push(a.cat===""?"Choose a category.":m.length?(it.catWhy?"Category: "+it.catWhy:"The category isn't right either."):(it.catWhy?"The calculation is right, but not the category. "+it.catWhy:"The calculation is right, but the category isn't."));
  return m.join(" ");
 }
 function explain(i){return i<0?`${n(S.pti)} × 21% = ${n(S.stat)}.`:S.items[i].in?S.items[i].why+(S.L.cat?` Category: ${CAT[S.items[i].c[0]]}.`:""):S.items[i].why}
