@@ -199,56 +199,59 @@ const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()
 const O=(c,ds)=>{const seen=new Set([c[0]]),out=[c];for(const d of ds){if(out.length>=4)break;if(!seen.has(d[0])){seen.add(d[0]);out.push(d)}}return shuffle(out)};
 const per=(base,rate)=>R(base*rate/100);
 
+const TWICE="This amount is already in tax dollars. Multiplying by 21% tax-effects it twice.";
+const PRETAX="That's the pre-tax amount. The rec needs its tax effect, so multiply by 21%.";
+const NETTED="1 − 21% nets a state tax for its federal benefit. This item needs the 21% tax effect itself.";
 const POOL={
  state:h=>{const S=ri(10,40)*100,X=S*79/100;return h
   ?{t:`State income tax expense of $${n(S)}. State tax is deductible for federal purposes.`,e:X,c:[0],
     why:`State tax net of the federal benefit: ${n(S)} × (1 − 21%) = ${n(X)}.`,
-    opts:O([X,`${n(S)} × (1 − 21%)`],[[S,`${n(S)}, gross state tax`],[per(S,21),`${n(S)} × 21%`],[-X,`−${n(S)} × (1 − 21%)`]])}
+    opts:O([X,`${n(S)} × (1 − 21%)`],[[S,`${n(S)}, gross state tax`,"The state tax is deductible for federal, so part of it is given back. Net it for the federal benefit."],[per(S,21),`${n(S)} × 21%`,"That's only the federal benefit from deducting the state tax, not the net state cost."],[-X,`−${n(S)} × (1 − 21%)`,"Wrong direction. State tax adds to expense, so it raises the rate."]])}
   :{t:`State income tax expense, net of federal benefit, of $${n(X)}.`,e:X,c:[0],
     why:`It's already net of the federal benefit, so it goes in at ${n(X)}.`,
-    opts:O([X,`${n(X)}, already net`],[[per(X,79),`${n(X)} × (1 − 21%)`],[per(X,21),`${n(X)} × 21%`],[-X,`−${n(X)}`]])}},
+    opts:O([X,`${n(X)}, already net`],[[per(X,79),`${n(X)} × (1 − 21%)`,"The amount is already net of the federal benefit. Netting it again double-counts the benefit."],[per(X,21),`${n(X)} × 21%`,TWICE],[-X,`−${n(X)}`,"Wrong direction. State tax adds to expense, so it raises the rate."]])}},
  foreign:()=>{const[k,r]=[["Irish",12.5],["UK",25],["German",30],["Hungarian",9]][ri(0,3)],F=ri(5,20)*1000,e=R(F*(r-21)/100);
   return{t:`${k} subsidiary earned $${n(F)} of pretax income, taxed locally at ${r}%.`,e,c:[1],F,
    why:`Foreign rate differential: (${r}% − 21%) × ${n(F)} = ${fmt(e)}.`,
-   opts:O([e,`(${r}% − 21%) × ${n(F)}`],[[-e,`(21% − ${r}%) × ${n(F)}`],[per(F,r),`${n(F)} × ${r}%`],[-per(F,21),`−${n(F)} × 21%`]])}},
+   opts:O([e,`(${r}% − 21%) × ${n(F)}`],[[-e,`(21% − ${r}%) × ${n(F)}`,`Sign flipped. The statutory line already taxed this income at 21%, so the adjustment is the foreign rate minus 21%. A rate ${r>21?"above":"below"} 21% ${r>21?"raises":"lowers"} expense.`],[per(F,r),`${n(F)} × ${r}%`,"That's the whole foreign tax. The statutory line already counted 21% of this income, so only the difference goes here."],[-per(F,21),`−${n(F)} × 21%`,"This backs out the U.S. 21% but ignores the foreign tax actually paid. Use the rate difference."]])}},
  ncti:()=>{const N=ri(10,60)*100,e=per(N,21);return{t:`NCTI inclusion of $${n(N)}, net of the §250 deduction. No foreign tax credits claimed.`,e,c:[3],
   why:`The net inclusion is taxed at 21%: ${n(N)} × 21% = ${n(e)}. The §250 deduction is already netted, so don't apply 12.6% on top.`,
-  opts:O([e,`${n(N)} × 21%`],[[per(N,12.6),`${n(N)} × 12.6%`],[-e,`−${n(N)} × 21%`],[N,`${n(N)}, not tax-effected`]])}},
+  opts:O([e,`${n(N)} × 21%`],[[per(N,12.6),`${n(N)} × 12.6%`,"12.6% already reflects the §250 deduction. This inclusion is stated net of it, so using 12.6% takes the deduction twice."],[-e,`−${n(N)} × 21%`,"Wrong direction. NCTI is extra taxable income with no book income behind it, so it raises tax."],[N,`${n(N)}, not tax-effected`,PRETAX]])}},
  fddei:()=>{const D=ri(5,30)*100,e=-per(D,21);return{t:`FDDEI deduction under §250 of $${n(D)}.`,e,c:[3],
   why:`A permanent deduction worth ${n(D)} × 21% = ${fmt(e)}. This is a cross-border tax law.`,
-  opts:O([e,`−${n(D)} × 21%`],[[-e,`${n(D)} × 21%`],[-D,`−${n(D)}, not tax-effected`],[-per(D,79),`−${n(D)} × (1 − 21%)`]])}},
+  opts:O([e,`−${n(D)} × 21%`],[[-e,`${n(D)} × 21%`,"Wrong direction. A deduction with no book expense lowers tax."],[-D,`−${n(D)}, not tax-effected`,PRETAX],[-per(D,79),`−${n(D)} × (1 − 21%)`,NETTED]])}},
  meals:()=>{const M=ri(5,30)*100,e=per(M,21);return{t:`Book expense includes $${n(M)} of the nondeductible portion of business meals.`,e,c:[6],
   why:`Permanent add-back: ${n(M)} × 21% = ${n(e)}.`,
-  opts:O([e,`${n(M)} × 21%`],[[-e,`−${n(M)} × 21%`],[M,`${n(M)}, not tax-effected`],[per(M,79),`${n(M)} × (1 − 21%)`]])}},
+  opts:O([e,`${n(M)} × 21%`],[[-e,`−${n(M)} × 21%`,"Wrong direction. A book expense you can't deduct makes taxable income higher than book income, so it raises the rate."],[M,`${n(M)}, not tax-effected`,PRETAX],[per(M,79),`${n(M)} × (1 − 21%)`,NETTED]])}},
  fines:()=>{const F=ri(2,15)*100,e=per(F,21);return{t:`Government fines and penalties of $${n(F)}, nondeductible under §162(f).`,e,c:[6],
   why:`Permanent add-back: ${n(F)} × 21% = ${n(e)}.`,
-  opts:O([e,`${n(F)} × 21%`],[[-e,`−${n(F)} × 21%`],[F,`${n(F)}, not tax-effected`],[per(F,79),`${n(F)} × (1 − 21%)`]])}},
+  opts:O([e,`${n(F)} × 21%`],[[-e,`−${n(F)} × 21%`,"Wrong direction. A book expense you can't deduct raises the rate."],[F,`${n(F)}, not tax-effected`,PRETAX],[per(F,79),`${n(F)} × (1 − 21%)`,NETTED]])}},
  muni:()=>{const I=ri(5,25)*100,e=-per(I,21);return{t:`Tax-exempt municipal bond interest income of $${n(I)}.`,e,c:[6],
   why:`Never taxed, so it lowers the rate: ${n(I)} × 21% = ${fmt(e)}.`,
-  opts:O([e,`−${n(I)} × 21%`],[[-e,`${n(I)} × 21%`],[-I,`−${n(I)}, not tax-effected`],[-per(I,79),`−${n(I)} × (1 − 21%)`]])}},
+  opts:O([e,`−${n(I)} × 21%`],[[-e,`${n(I)} × 21%`,"Wrong direction. Book income that's never taxed lowers the rate."],[-I,`−${n(I)}, not tax-effected`,PRETAX],[-per(I,79),`−${n(I)} × (1 − 21%)`,NETTED]])}},
  rd:h=>{
   if(Math.random()<(h?.7:.5)){const G=ri(6,14)*100,U=ri(2,Math.floor(G/100)-2)*100,C=G-U;
    return{t:`Federal R&D credit of $${n(G)} generated this year. $${n(U)} was used against current-year tax; the remaining $${n(C)} is carried forward with no valuation allowance.`,e:-G,c:[4],
     why:`The rec picks up the full ${n(G)} generated. The ${n(C)} carried forward becomes a DTA, a deferred benefit, so it lowers expense just like the ${n(U)} used now.`,
-    opts:O([-G,`−${n(G)}, the full credit generated`],[[-U,`−${n(U)}, only the part used`],[-C,`−${n(C)}, only the carryforward`],[-per(G,21),`−${n(G)} × 21%`]])}}
+    opts:O([-G,`−${n(G)}, the full credit generated`],[[-U,`−${n(U)}, only the part used`,"This misses the carryforward. With no valuation allowance it's booked as a DTA, a deferred benefit, so it lowers expense too."],[-C,`−${n(C)}, only the carryforward`,"This misses the part used this year, which lowers current tax expense."],[-per(G,21),`−${n(G)} × 21%`,"A credit reduces tax dollar for dollar. It's already a tax amount, so don't multiply by 21%."]])}}
   const C=ri(3,12)*100;return{t:`Federal R&D credit generated and fully used this year of $${n(C)}.`,e:-C,c:[4],
    why:`A credit lowers tax dollar for dollar: ${fmt(-C)}. Don't multiply it by 21%.`,
-   opts:O([-C,`−${n(C)}, dollar for dollar`],[[-per(C,21),`−${n(C)} × 21%`],[C,`${n(C)}`],[-per(C,79),`−${n(C)} × (1 − 21%)`]])}},
+   opts:O([-C,`−${n(C)}, dollar for dollar`],[[-per(C,21),`−${n(C)} × 21%`,"A credit reduces tax dollar for dollar. It's already a tax amount, so don't multiply by 21%."],[C,`${n(C)}`,"Wrong direction. A credit lowers tax."],[-per(C,79),`−${n(C)} × (1 − 21%)`,"A credit isn't netted for anything. It reduces tax dollar for dollar."]])}},
  rdva:()=>{const Z=ri(2,8)*100;return{t:`Used $${n(Z)} of prior-year R&D credit carryforwards that had a full valuation allowance. The allowance was released as the credits were used.`,e:-Z,c:[5],
   why:`Using the carryforward reverses its DTA, so that part nets to zero. What hits the rate is the ${n(Z)} valuation allowance release, a ${fmt(-Z)} benefit.`,
-  opts:O([-Z,`−${n(Z)}, the VA released`],[[0,`0, the carryforward use nets out`],[Z,`${n(Z)}`],[-per(Z,21),`−${n(Z)} × 21%`]])}},
+  opts:O([-Z,`−${n(Z)}, the VA released`],[[0,`0, the carryforward use nets out`,"Using the credit does net out against its DTA. But the valuation allowance against that DTA is released, and the release is a benefit."],[Z,`${n(Z)}`,"Wrong direction. Releasing a valuation allowance lowers expense."],[-per(Z,21),`−${n(Z)} × 21%`,TWICE]])}},
  va:()=>{const V=ri(2,10)*100;return{t:`Valuation allowance on a capital loss carryforward increased by $${n(V)} (tax-effected), charged to continuing operations.`,e:V,c:[5],
   why:`An increase in the VA through continuing operations adds ${n(V)} of expense. It's already tax-effected.`,
-  opts:O([V,`${n(V)}, already tax-effected`],[[-V,`−${n(V)}`],[per(V,21),`${n(V)} × 21%`],[per(V,79),`${n(V)} × (1 − 21%)`]])}},
+  opts:O([V,`${n(V)}, already tax-effected`],[[-V,`−${n(V)}`,"Wrong direction. A higher valuation allowance writes down the DTA, so it adds expense."],[per(V,21),`${n(V)} × 21%`,TWICE],[per(V,79),`${n(V)} × (1 − 21%)`,"The allowance is already a tax amount. Nothing to net."]])}},
  utp:()=>{const U=ri(2,8)*100;return{t:`New unrecognized tax benefit of $${n(U)} for a current-year federal position.`,e:U,c:[7],
   why:`The UTB reserve adds ${n(U)} of current expense. It's already a tax amount.`,
-  opts:O([U,`${n(U)}, already a tax amount`],[[-U,`−${n(U)}`],[per(U,21),`${n(U)} × 21%`],[per(U,79),`${n(U)} × (1 − 21%)`]])}},
+  opts:O([U,`${n(U)}, already a tax amount`],[[-U,`−${n(U)}`,"Wrong direction. Reserving for an uncertain position adds expense."],[per(U,21),`${n(U)} × 21%`,TWICE],[per(U,79),`${n(U)} × (1 − 21%)`,"The UTB is already a tax amount. Nothing to net."]])}},
  windfall:()=>{const W=ri(2,9)*100;return{t:`Excess tax benefits on stock option exercises of $${n(W)}, recognized in income tax expense under ASU 2016-09.`,e:-W,c:[6,8],
   why:`Windfalls run through the P&L as a discrete benefit: ${fmt(-W)}. Practice varies between nondeductible items and other adjustments, so either is accepted.`,
-  opts:O([-W,`−${n(W)}, already tax-effected`],[[W,`${n(W)}`],[-per(W,21),`−${n(W)} × 21%`],[0,`0, it goes to equity`]])}},
+  opts:O([-W,`−${n(W)}, already tax-effected`],[[W,`${n(W)}`,"Wrong direction. An excess tax benefit lowers expense. A shortfall would raise it."],[-per(W,21),`−${n(W)} × 21%`,TWICE],[0,`0, it goes to equity`,"That was the rule before ASU 2016-09. Excess tax benefits now go through income tax expense."]])}},
  ratechg:()=>{const Rv=ri(2,8)*100;return{t:`A newly enacted state rate cut remeasured the net state DTA down by $${n(Rv)}, net of federal effect.`,e:Rv,c:[2],
   why:`A smaller DTA is ${n(Rv)} of deferred expense in the period the law is enacted.`,
-  opts:O([Rv,`${n(Rv)}, DTA written down`],[[-Rv,`−${n(Rv)}`],[per(Rv,21),`${n(Rv)} × 21%`],[0,`0, wait until the new rate takes effect`]])}}
+  opts:O([Rv,`${n(Rv)}, DTA written down`],[[-Rv,`−${n(Rv)}`,"Wrong direction. A rate cut shrinks the DTA, and writing down an asset adds expense."],[per(Rv,21),`${n(Rv)} × 21%`,TWICE],[0,`0, wait until the new rate takes effect`,"ASC 740 remeasures deferreds when the law is enacted, not when the new rate takes effect."]])}}
 };
 const DIST=[
  ()=>({t:`Tax depreciation exceeded book depreciation by $${n(ri(10,60)*100)} (bonus depreciation).`,why:"Temporary difference. The DTL increase offsets the current tax saving, so the ETR doesn't move."}),
@@ -272,7 +275,7 @@ function newPuzzle(){
  shuffle(items);
  const F=items.reduce((s,i)=>s+(i.F||0),0);
  const us=ri(40,90)*1000,pti=us+F,stat=pti*21/100;
- const stOpts=O([stat,`${n(pti)} × 21%`],[F?[per(us,21),`${n(us)} × 21%, U.S. income only`]:[per(pti,25),`${n(pti)} × 25%`],[per(pti,79),`${n(pti)} × (1 − 21%)`],[per(pti,35),`${n(pti)} × 35%`],[per(pti,25),`${n(pti)} × 25%`]]);
+ const stOpts=O([stat,`${n(pti)} × 21%`],[F?[per(us,21),`${n(us)} × 21%, U.S. income only`,"The statutory line starts from all pretax income, foreign included. The foreign rate differential line handles the rate difference."]:[per(pti,25),`${n(pti)} × 25%`,"The rec starts from the U.S. federal statutory rate, 21%. State taxes get their own line."],[per(pti,79),`${n(pti)} × (1 − 21%)`,"That's income after tax, not tax."],[per(pti,35),`${n(pti)} × 35%`,"35% was the federal rate before the TCJA. It's been 21% since 2018."],[per(pti,25),`${n(pti)} × 25%`,"The rec starts from the U.S. federal statutory rate, 21%. State taxes get their own line."]]);
  const tax=stat+items.reduce((s,i)=>s+i.e,0);
  Object.assign(S,{L,items,pti,stat,stOpts,tax,start:Date.now(),done:false,hints:0,errs:0,
   st:{pick:null,fixed:false},ans:items.map(()=>({io:null,cat:"",pick:null,fixed:false}))});
@@ -353,13 +356,23 @@ lines.addEventListener("click",e=>{if(S.done)return;
  if(ch){const i=+ch.dataset.i,k=+ch.dataset.k;if(i<0)S.st.pick=k;else S.ans[i].pick=k;clearMark(i);update()}
 });
 lines.addEventListener("change",e=>{const t=e.target;if(t.tagName!=="SELECT")return;const i=+t.dataset.i;S.ans[i].cat=t.value;clearMark(i);update()});
+function wrongWhy(i){
+ if(i<0)return S.st.pick==null?"Pick a calculation.":(S.stOpts[S.st.pick][2]||"Not this one.");
+ const it=S.items[i],a=S.ans[i];
+ if(!it.in)return "Not a rate item. "+it.why;
+ if(a.io==="out")return "This one does move the ETR. Permanent items, credits, rate differentials, cross-border items, VA and UTB changes all belong in the rec.";
+ const m=[];
+ if(a.pick==null)m.push("Pick a calculation.");else if(it.opts[a.pick][0]!==it.e)m.push(it.opts[a.pick][2]||"Not this calculation.");
+ if(S.L.cat&&!(a.cat!==""&&it.c.includes(+a.cat)))m.push(a.cat===""?"Choose a category.":m.length?"The category isn't right either.":"The calculation is right, but the category isn't.");
+ return m.join(" ");
+}
 function explain(i){return i<0?`${n(S.pti)} × 21% = ${n(S.stat)}.`:S.items[i].in?S.items[i].why+(S.L.cat?` Category: ${CAT[S.items[i].c[0]]}.`:""):S.items[i].why}
 $("check").onclick=()=>{if(S.done)return;let bad=0,open=0;
  [-1,...S.items.keys()].forEach(i=>{const L=$("L"+i);
   const touched=i<0?S.st.pick!=null:S.ans[i].io!==null;
   if(!touched){open++;return}
   if(lineRight(i))L.classList.add("ok");else{L.classList.add("bad");bad++;
-   const w=$("W"+i);w.hidden=false;w.textContent=i>=0&&!S.items[i].in?"Reconsider whether this belongs in the rec.":i>=0&&S.ans[i].io==="out"?"This one does affect the rate. Reconsider In/Out.":"Something on this line doesn't tie: the calculation, the category or the In/Out call."}});
+   const w=$("W"+i);w.hidden=false;w.textContent=wrongWhy(i)}});
  S.errs+=bad;$("errs").textContent=S.errs;$("msg").className="msg";
  $("msg").textContent=bad?`${bad} line${bad>1?"s":""} off. ${open} untouched.`:`Everything you've worked so far is right. ${open} line${open===1?"":"s"} to go.`};
 $("hint").onclick=()=>{if(S.done)return;
